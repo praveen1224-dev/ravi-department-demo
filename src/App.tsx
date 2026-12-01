@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ImgHTMLAttributes, type ReactNode } from "react";
 
 type Product = {
   id: number;
@@ -13,16 +13,29 @@ type Product = {
 
 type Cart = Record<number, number>;
 
-const image = (id: string) =>
-  `https://images.unsplash.com/${id}?auto=format&fit=crop&w=700&q=80`;
+const publicAsset = (assetPath: string) =>
+  `${import.meta.env.BASE_URL}${assetPath.replace(/^\/+/, "")}`;
+
+const image = (id: string, host = "images.unsplash.com") =>
+  `https://${host}/${id}?auto=format&fit=crop&w=700&q=80`;
+
+const PRODUCT_FALLBACK_IMAGE = `data:image/svg+xml;utf8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">' +
+  '<rect width="400" height="400" fill="#eef4ed"/>' +
+  '<circle cx="200" cy="180" r="68" fill="#dceadf"/>' +
+  '<path d="M164 176h72l-7 48h-58l-7-48Z" stroke="#159447" stroke-width="6" stroke-linejoin="round"/>' +
+  '<path d="M180 176v-14a20 20 0 0 1 40 0v14" stroke="#159447" stroke-width="6" stroke-linecap="round"/>' +
+  '<text x="200" y="286" text-anchor="middle" fill="#15352a" font-family="sans-serif" font-size="18" font-weight="700">RAVI STORE</text>' +
+  '</svg>'
+)}`;
 
 const products: Product[] = [
   { id: 1, name: "Premium Ponni Rice", category: "Groceries", size: "5 kg", price: 449, original: 510, image: image("photo-1586201375761-83865001e31c"), badge: "Popular" },
   { id: 2, name: "Whole Wheat Atta", category: "Groceries", size: "5 kg", price: 289, original: 325, image: image("photo-1509440159596-0249088772ff") },
-  { id: 3, name: "Toor Dal", category: "Groceries", size: "1 kg", price: 168, original: 190, image: image("photo-1585996747834-6fef5d9a2a5b") },
+  { id: 3, name: "Toor Dal", category: "Groceries", size: "1 kg", price: 168, original: 190, image: image("premium_photo-1671130295987-13d3b3b4e9dc", "plus.unsplash.com") },
   { id: 4, name: "Sunflower Oil", category: "Groceries", size: "1 L", price: 139, original: 155, image: image("photo-1474979266404-7eaacbcd87c5") },
   { id: 5, name: "Iodised Salt", category: "Groceries", size: "1 kg", price: 28, original: 30, image: image("photo-1518110925495-5fe2fda0442c") },
-  { id: 6, name: "Farm Fresh Tomatoes", category: "Fruits & Vegetables", size: "500 g", price: 34, original: 42, image: image("photo-1546470427-e26264be0b0d"), badge: "Fresh" },
+  { id: 6, name: "Farm Fresh Tomatoes", category: "Fruits & Vegetables", size: "500 g", price: 34, original: 42, image: image("photo-1564874997803-e4d589d5fd41"), badge: "Fresh" },
   { id: 7, name: "Fresh Red Onions", category: "Fruits & Vegetables", size: "1 kg", price: 48, original: 58, image: image("photo-1508747703725-719777637510") },
   { id: 8, name: "Robusta Bananas", category: "Fruits & Vegetables", size: "6 pcs", price: 52, original: 60, image: image("photo-1603833665858-e61d17a86224") },
   { id: 9, name: "Fresh Toned Milk", category: "Dairy & Bakery", size: "500 ml", price: 29, original: 30, image: image("photo-1550583724-b2692b85b150"), badge: "Daily" },
@@ -31,7 +44,7 @@ const products: Product[] = [
   { id: 12, name: "Classic Tea Biscuits", category: "Snacks & Beverages", size: "250 g", price: 55, original: 65, image: image("photo-1558961363-fa8fdf82db35") },
   { id: 13, name: "Salted Potato Chips", category: "Snacks & Beverages", size: "90 g", price: 40, original: 50, image: image("photo-1566478989037-eec170784d0b"), badge: "Snack pick" },
   { id: 14, name: "Premium Tea Powder", category: "Snacks & Beverages", size: "250 g", price: 145, original: 170, image: image("photo-1594631252845-29fc4cc8cde9") },
-  { id: 15, name: "Lemon Dishwash Gel", category: "Home Care", size: "750 ml", price: 119, original: 140, image: image("photo-1583947581924-860bda3c2002") },
+  { id: 15, name: "Lemon Dishwash Gel", category: "Home Care", size: "750 ml", price: 119, original: 140, image: image("premium_photo-1765550241029-c3c0fd5e8785", "plus.unsplash.com") },
   { id: 16, name: "Gentle Bath Soap", category: "Personal Care", size: "4 × 100 g", price: 175, original: 210, image: image("photo-1600857544200-b2f666a9a2ec") },
 ];
 
@@ -71,8 +84,49 @@ const Icon = ({ name, size = 20 }: { name: string; size?: number }) => {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 };
 
+function SafeImage({
+  src,
+  fallbackSrc = PRODUCT_FALLBACK_IMAGE,
+  decoding = "async",
+  ...props
+}: ImgHTMLAttributes<HTMLImageElement> & { src: string; fallbackSrc?: string }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const resolvedSrc = failedSrc === src ? fallbackSrc : src;
+
+  return (
+    <img
+      {...props}
+      src={resolvedSrc}
+      decoding={decoding}
+      onError={() => {
+        if (failedSrc !== src) setFailedSrc(src);
+      }}
+    />
+  );
+}
+
 function Logo({ className = "" }: { className?: string }) {
-  return <img className={`logo ${className}`} src="/assets/ravi-logo.png" alt="Ravi Departmental Store emblem" />;
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    return (
+      <span className={`logo logo-fallback ${className}`} role="img" aria-label="Ravi Departmental Store emblem">
+        R
+      </span>
+    );
+  }
+
+  return (
+    <img
+      className={`logo ${className}`}
+      src={publicAsset("assets/ravi-logo.png")}
+      alt="Ravi Departmental Store emblem"
+      width={404}
+      height={404}
+      decoding="async"
+      onError={() => setFailed(true)}
+    />
+  );
 }
 
 function ProductCard({
@@ -89,7 +143,7 @@ function ProductCard({
         <button className={`wish-btn ${wished ? "active" : ""}`} onClick={onWish} aria-label={`${wished ? "Remove" : "Add"} ${product.name} ${wished ? "from" : "to"} wishlist`}>
           <Icon name="heart" size={18} />
         </button>
-        <img src={product.image} alt={product.name} className="product-image" loading="lazy" />
+        <SafeImage src={product.image} alt={product.name} className="product-image" loading="lazy" />
       </div>
       <div className="product-info">
         <p className="product-category">{product.category}</p>
@@ -254,7 +308,13 @@ function App() {
               <div className="hero-circle" />
               <span className="float-chip chip-one">Fresh <b>daily</b></span>
               <span className="float-chip chip-two">Everything <b>you need</b></span>
-              <img src="/assets/grocery-hero.png" alt="Premium grocery basket with fresh produce and essentials" />
+              <SafeImage
+                src={publicAsset("assets/grocery-hero.png")}
+                alt="Premium grocery basket with fresh produce and essentials"
+                width={1024}
+                height={1024}
+                fetchPriority="high"
+              />
               <div className="orbit orbit-one">🍅</div>
               <div className="orbit orbit-two">🥛</div>
               <div className="orbit orbit-three">🌿</div>
@@ -292,7 +352,7 @@ function App() {
             </div>
             <div className="promo-art">
               <div className="sun-shape">VALUE<br /><b>FOR EVERY<br />BASKET</b></div>
-              <img src="/assets/grocery-hero.png" alt="" />
+              <SafeImage src={publicAsset("assets/grocery-hero.png")} alt="" width={1024} height={1024} loading="lazy" />
             </div>
           </div>
         </section>
@@ -333,7 +393,7 @@ function App() {
             <div className="best-scroll">
               {products.slice(5, 11).map((p) => (
                 <button className="best-card reveal" key={p.id} onClick={() => updateCart(p.id, 1)}>
-                  <img src={p.image} alt={p.name} loading="lazy" />
+                  <SafeImage src={p.image} alt={p.name} loading="lazy" />
                   <span><small>{p.size}</small><strong>{p.name}</strong><b>₹{p.price} <i>+</i></b></span>
                 </button>
               ))}
@@ -407,7 +467,7 @@ function App() {
         <div className="cart-body">
           {cartItems.length ? cartItems.map((item) => (
             <article className="cart-item" key={item.id}>
-              <img src={item.image} alt={item.name} />
+              <SafeImage src={item.image} alt={item.name} loading="lazy" fetchPriority="low" />
               <div><h3>{item.name}</h3><span>{item.size}</span><strong>₹{item.price}</strong><div className="cart-qty"><button onClick={() => updateCart(item.id, -1)}>−</button><b>{item.qty}</b><button onClick={() => updateCart(item.id, 1)}>+</button></div></div>
               <button className="remove-btn" onClick={() => setCart((c) => { const n = { ...c }; delete n[item.id]; return n; })} aria-label={`Remove ${item.name}`}><Icon name="trash" size={17} /></button>
             </article>
